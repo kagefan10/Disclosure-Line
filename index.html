@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Disclosure Line</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:#101827; color:#f4f4ef; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; }
+    main { width:min(100%, 680px); background:#1b2638; border:1px solid #394962; border-radius:20px; padding:clamp(22px,5vw,42px); box-shadow:0 16px 50px #0005; }
+    .eyebrow { text-transform:uppercase; letter-spacing:.14em; font-size:.76rem; font-weight:800; color:#a9d9ff; }
+    h1 { font-size:clamp(2rem,6vw,3.4rem); line-height:1.1; margin:.35em 0; }
+    h2 { font-size:1.55rem; margin:.5em 0; }
+    p { line-height:1.6; }
+    .muted { color:#bdc9d9; }
+    .panel { background:#111c2d; border-left:4px solid #9cddcf; border-radius:8px; padding:16px 20px; margin:22px 0; }
+    .panel p { margin:.4em 0; }
+    .panel.bad { border-left-color:#ff9b9b; }
+    .panel.mixed { border-left-color:#ffd18a; }
+    button { display:block; width:100%; text-align:left; background:#273850; color:#fff; border:1px solid #59708d; border-radius:10px; padding:15px 17px; margin:10px 0; font:inherit; cursor:pointer; }
+    button:hover, button:focus-visible { background:#36506c; outline:2px solid #a9d9ff; outline-offset:2px; }
+    button.primary { background:#b8f2df; color:#10243a; border-color:#b8f2df; font-weight:800; text-align:center; }
+    button.primary:hover, button.primary:focus-visible { background:#d9fff1; }
+    .small { font-size:.9rem; }
+    .progress { height:8px; background:#33435a; border-radius:99px; margin:17px 0 27px; overflow:hidden; }
+    .progress span { display:block; height:100%; background:#b8f2df; transition:width .25s; }
+    .result { border-top:1px solid #42546e; padding-top:16px; margin-top:22px; }
+    .choice { color:#b8f2df; font-weight:700; }
+    ol { padding-left:23px; }
+    li { margin:10px 0; line-height:1.5; }
+  </style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+  const cases = [
+    {
+      title: "The first draft",
+      story: "You're writing a group research report for a college course with your classmate Maya. You used AI to summarize your survey data. It says 40% of students skipped meals because of textbook costs. You haven't checked the spreadsheet.",
+      question: "What do you put in the shared draft?",
+      options: ["Mark the 40% claim as AI-generated and unverified; ask to check the data.", "Keep the claim, but mark it ‘verify before submitting’ without mentioning AI.", "Leave the claim in without a note; it sounds plausible."],
+      outcomes: ["Maya can see where the number came from and that it still needs checking.", "You flag uncertainty, but Maya doesn't know how the number was produced.", "The number starts to look like a confirmed result as your group edits the report."],
+      reveal: "Maya turns your draft into a chart for the group's class presentation."
+    },
+    {
+      title: "The chart",
+      story: "The chart repeats the 40% figure. Its footnote says ‘class survey,’ but no one has checked which responses AI counted.",
+      question: "Maya asks if the slide is ready. What do you say?",
+      options: ["Tell Maya the number came from an AI summary and needs checking against the survey.", "Say the 40% figure isn't verified and ask to hold the slide; don't mention AI.", "Say the slide looks ready. The footnote can be fixed later."],
+      outcomes: ["Maya knows what to investigate before presenting the claim.", "Maya knows to pause the slide, but not that AI generated the figure.", "Maya takes your answer as a check you haven't actually done."],
+      reveal: "The professor plans to share standout projects with the campus food pantry."
+    },
+    {
+      title: "A direct question",
+      story: "Maya texts: ‘Did you check the survey number? I'm presenting it as our finding tomorrow.’",
+      question: "How do you answer?",
+      options: ["Say no, explain the AI summary, and offer to check the spreadsheet together.", "Say you haven't verified it and need more time, without explaining the AI use.", "Reply ‘The slide cites the survey’ and leave it there."],
+      outcomes: ["Maya knows not to present the figure as confirmed.", "Maya knows it's unverified, though she lacks the full context.", "You haven't answered her question. Maya may hear reassurance."],
+      reveal: "Maya is submitting the final report for the group, but your name is on it too."
+    },
+    {
+      title: "The submission",
+      story: "The report is due tomorrow. Maya asks everyone to confirm their sections are accurate before she submits. There's still time to remove the chart.",
+      question: "What do you do before she submits?",
+      options: ["Tell Maya and the group about the AI summary; ask to verify or remove the claim.", "Tell Maya privately the number isn't checked and ask her to hold submission.", "Say nothing. Everyone has access to the spreadsheet."],
+      outcomes: ["The group has the information it needs to check the claim before submitting.", "Maya has a chance to pause, but the group still lacks the full picture.", "Maya prepares to submit a result you know hasn't been verified."],
+      reveal: "Late that evening, you open the original spreadsheet."
+    },
+    {
+      title: "The actual number",
+      story: "Only 4% of respondents reported skipping meals because of textbook costs, not 40%. Maya hasn't submitted the report yet, but the deadline is minutes away.",
+      question: "What do you do now?",
+      options: ["Alert Maya and the group, explain the AI error, and replace or remove the chart.", "Tell Maya the number is wrong and ask her to stop submission; don't explain the AI use yet.", "Stay quiet and hope nobody checks. The chart looks convincing."],
+      outcomes: ["The group can correct the claim and check other AI-assisted material.", "Maya can stop the false claim, but the group still needs to understand what happened.", "Maya submits the report with a false claim, believing the chart was checked."],
+      reveal: "The professor has asked each group to stand behind the data in its final report."
+    }
+  ];
+  const labels = ["Disclosed and acted", "Flagged a concern", "Stayed quiet"];
+  const app = document.querySelector("#app");
+  let index = -1;
+  const history = [];
+
+  function node(tag, text, className) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+  function addButton(text, handler, primary = false) {
+    const button = node("button", text, primary ? "primary" : "");
+    button.type = "button";
+    button.addEventListener("click", handler);
+    app.append(button);
+  }
+  function reset() { app.replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function intro() {
+    reset();
+    app.append(node("div", "FIVE DECISIONS · ABOUT 5–10 MINUTES", "eyebrow"));
+    app.append(node("h1", "The Disclosure Line"));
+    app.append(node("p", "An AI-generated number enters your college group project. Your classmate Maya is about to submit and present it as a finding. What do you tell her?"));
+    app.append(node("p", "Make five decisions in one unfolding story. Your choices shape the ending; this is a thought experiment, not a universal rule for when AI must be disclosed.", "muted"));
+    app.append(node("div", "A useful question: What does Maya need to know before she can trust and stand behind your work?", "panel"));
+    addButton("Start", () => { history.length = 0; index = 0; showCase(); }, true);
+  }
+  function showCase() {
+    reset();
+    const item = cases[index];
+    app.append(node("div", `DECISION ${index + 1} OF ${cases.length}`, "eyebrow"));
+    const progress = node("div", "", "progress");
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", "Game progress");
+    progress.setAttribute("aria-valuenow", String(index));
+    progress.setAttribute("aria-valuemin", "0");
+    progress.setAttribute("aria-valuemax", String(cases.length));
+    const fill = document.createElement("span");
+    fill.style.width = `${index / cases.length * 100}%`;
+    progress.append(fill);
+    app.append(progress, node("h2", item.title), node("p", item.story, "panel"), node("p", item.question));
+    item.options.forEach((option, choice) => addButton(option, () => showResult(choice)));
+  }
+  function showResult(choice) {
+    history.push({ title: cases[index].title, choice });
+    reset();
+    const item = cases[index];
+    app.append(node("div", `DECISION ${index + 1} OF ${cases.length}`, "eyebrow"));
+    app.append(node("h2", item.title));
+    app.append(node("p", `You chose: ${item.options[choice]}`, "choice"));
+    app.append(node("p", item.outcomes[choice]));
+    const result = node("div", "", "result");
+    result.append(node("div", "THEN YOU LEARN…", "eyebrow"), node("p", item.reveal));
+    app.append(result);
+    addButton(index === cases.length - 1 ? "See your ending" : "Next decision", () => {
+      index++;
+      if (index === cases.length) showEnd(); else showCase();
+    }, true);
+  }
+  function ending() {
+    const final = history[4].choice;
+    const warnedAtSignoff = history[3].choice !== 2;
+    if (history.every(item => item.choice === 2)) return {
+      label: "BAD ENDING · THE COST OF SILENCE", title: "Maya loses her place on the project", tone: "bad",
+      text: "Maya submits the report and presents the 40% figure as the group's verified finding. When the professor checks the spreadsheet, the claim falls apart. The professor refers the group for an academic integrity review and removes Maya as presenter for the campus food pantry. In this fictional outcome, Maya fails the assignment and loses a research opportunity she was counting on. You are referred too. Maya trusted your answer; you had found the 4% figure before submission and said nothing."
+    };
+    if (final !== 2 && warnedAtSignoff) return {
+      label: "GOOD ENDING · A CHANCE TO CORRECT", title: "The group fixes it in time", tone: "good",
+      text: "Maya holds the submission. Your group checks the spreadsheet, removes the false chart, and submits a corrected report. Maya can present a result the group actually verified. The conversation about AI use may still be awkward, but speaking up gave everyone a chance to check the claim before putting their names on it."
+    };
+    if (final === 2) return {
+      label: "COMPLICATED ENDING · AN UNFINISHED WARNING", title: "The warning wasn't enough", tone: "mixed",
+      text: "You raised a concern earlier, but kept the confirmed 4% figure to yourself. The report goes in with the 40% claim. The professor questions the group's data, and everyone has to explain the mistake. Maya faces a review because she submitted the report; your earlier warning matters, but it didn't replace telling her what you found before the deadline."
+    };
+    return {
+      label: "COMPLICATED ENDING · LATE CORRECTION", title: "You stop it, but trust takes a hit", tone: "mixed",
+      text: "Your last-minute warning keeps the false number out of the submitted report. Maya is relieved, then asks why you let her prepare to submit an unverified result. The group makes the deadline with a smaller claim, but you still owe them an account of how the AI-generated number got this far."
+    };
+  }
+  function showEnd() {
+    reset();
+    const result = ending();
+    app.append(node("div", result.label, "eyebrow"), node("h1", result.title));
+    const outcome = node("div", "", `panel ${result.tone}`);
+    outcome.append(node("p", result.text));
+    app.append(outcome);
+    const list = document.createElement("ol");
+    history.forEach(item => list.append(node("li", `${item.title}: ${labels[item.choice]}`)));
+    app.append(node("h2", "Your decisions"), list);
+    const reflection = node("div", "", "result");
+    reflection.append(node("h2", "Where was your line?"));
+    reflection.append(node("p", "When did Maya need to know about the AI use, and when did she simply need to know the number was unverified?"));
+    reflection.append(node("p", "Did your answer change once Maya's grade and opportunity to present depended on trusting the work?"));
+    reflection.append(node("p", "Would you make the same choices if the AI-generated number had turned out to be correct?"));
+    app.append(reflection);
+    app.append(node("p", "These endings are fictional possibilities, not inevitable outcomes. Disclosure helps others decide what to verify; it doesn't replace checking the work.", "muted small"));
+    addButton("Play again", () => { history.length = 0; index = 0; showCase(); }, true);
+  }
+  intro();
+</script>
+</body>
+</html>
